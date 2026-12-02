@@ -27,6 +27,8 @@ if ! mkdir "$lock"; then
   exit 1
 fi
 trap 'rmdir "$lock"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 record_status() {
   gh api "$endpoint/$1/statuses" -f "state=$2" -f "description=$3" \

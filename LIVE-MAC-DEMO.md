@@ -4,6 +4,41 @@
 
 Rehearsed on 2 December 2026. The watcher authenticated, the local and public checks returned `v1.2.0`, and the signed-in Cloudflare page showed **Overview**. This network needed the DNS fallback below. The edited image passed Trivy and rolled out successfully in an isolated cluster.
 
+## Two-terminal shortcut
+
+Open Docker Desktop first. In Terminal 1, start the existing K3s app, watcher, port-forward, and Cloudflare together. The script streams each log into this terminal and opens the status and sign-in pages. It uses a separate Chrome window if the Mac needs the DNS fallback. Keep Terminal 1 running through the release.
+
+```bash
+cd "$HOME/Documents/GitHub/pongo-monitoring"
+bash scripts/start-mac-demo.sh --open
+```
+
+Before screen sharing, copy the operator code to the clipboard. Use it for **Access code** on the sign-in page.
+
+```bash
+kubectl --kubeconfig "$HOME/.pongo-assessment/live-session/admin.yaml" -n pongo \
+  get secret pongo-secrets -o jsonpath='{.data.ACCESS_CODE}' | base64 -D | pbcopy
+```
+
+On slide 12, use Terminal 2. The preview prints the two-file diff. The deploy command makes that exact change in a separate worktree, opens a PR, watches the checks, merges when GitHub allows it, and verifies the new release locally and through Cloudflare. Both commands print their progress as they run.
+
+```bash
+cd "$HOME/Documents/GitHub/pongo-monitoring"
+bash scripts/release-live-demo.sh --preview v1.2.1
+```
+
+```bash
+bash scripts/release-live-demo.sh --deploy v1.2.1
+```
+
+If you already opened the two-file release PR by hand, or need to resume after a PR was created, replace `PR_NUMBER` with its number and use the same version as in that PR.
+
+```bash
+bash scripts/release-live-demo.sh --merge PR_NUMBER v1.2.1
+```
+
+If GitHub requires a review or a check fails, the release command stops and shows the relevant PR or workflow. Resolve the check or review and resume with `--merge`. After verification, refresh the signed-in homepage and show **Service Health Overview**. Press `Ctrl+C` in Terminal 1 when the public link is no longer needed.
+
 ## 1. Before screen sharing
 
 Open Docker Desktop. Open four Terminal tabs named **A Watcher**, **B Port-forward**, **C Cloudflare**, **D Demo**. Type `bash` and press Enter once in each tab. Run each block in the tab indicated. This Mac already has the K3s cluster and its PostgreSQL data.
