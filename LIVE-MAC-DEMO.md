@@ -39,7 +39,11 @@ bash scripts/release-live-demo.sh --merge PR_NUMBER v1.2.1
 
 If GitHub requires a review or a check fails, the release command stops and shows the relevant PR or workflow. Resolve the check or review and resume with `--merge`. After verification, refresh the signed-in homepage and show **Service Health Overview**. Press `Ctrl+C` in Terminal 1 when the public link is no longer needed.
 
-If Cloudflare declines a new Quick Tunnel, Terminal 1 keeps the local app and watcher running and prints the local status link. Use it for the presentation while the limit clears. When ready to try again, stop and rerun Terminal 1. The release shortcut requires a verified public link before it can merge.
+If Cloudflare declines a new Quick Tunnel, Terminal 1 keeps the local app and watcher running and prints the local status link. To proceed with the GitHub release and verify it locally, run the following. You can stop and rerun Terminal 1 later to retry Cloudflare.
+
+```bash
+bash scripts/release-live-demo.sh --local --deploy v1.2.1
+```
 
 ## 1. Before screen sharing
 

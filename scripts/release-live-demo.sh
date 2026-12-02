@@ -6,12 +6,14 @@ cd "$root"
 repo=gitongatonny/pongo-monitoring
 session="$HOME/.pongo-assessment/live-session"
 local_url=http://127.0.0.1:18114
+local_only=false
+if [[ "${1:-}" == --local ]]; then local_only=true; shift; fi
 mode=${1:---preview}
 pr=
 case "$mode" in
   --preview|--deploy) version=${2:-v1.2.1}; [[ $# -le 2 ]] ;;
   --merge) pr=${2:-}; version=${3:-v1.2.1}; [[ "$pr" =~ ^[0-9]+$ && $# -le 3 ]] ;;
-  *) echo "Usage: $0 [--preview|--deploy] [vX.Y.Z] or $0 --merge PR_NUMBER [vX.Y.Z]" >&2; exit 2 ;;
+  *) echo "Usage: $0 [--local] [--preview|--deploy] [vX.Y.Z] or $0 [--local] --merge PR_NUMBER [vX.Y.Z]" >&2; exit 2 ;;
 esac
 if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo 'Provide a release version such as v1.2.1.' >&2
@@ -24,26 +26,32 @@ case "$origin" in
   *) echo "This Mac demo uses $repo as origin." >&2; exit 1 ;;
 esac
 
+public_url=
 if [[ "$mode" != --preview ]]; then
   if [[ ! -s "$session/pid" ]] || ! kill -0 "$(cat "$session/pid")" 2>/dev/null; then
     echo 'Start scripts/start-mac-demo.sh in another terminal and wait for the Cloudflare URL.' >&2
     exit 1
   fi
-  if [[ ! -s "$session/public-url" ]]; then
-    echo 'The starter has no verified Cloudflare URL yet. Check its terminal before releasing.' >&2
-    exit 1
+  if $local_only; then
+    echo "Local demo: verifying through $local_url."
+    curl -fsS --max-time 10 "$local_url/version" | jq -e '.version and .commit'
+  else
+    if [[ ! -s "$session/public-url" ]]; then
+      echo 'No verified Cloudflare URL yet. Check the starter or use --local before --deploy for a local demo.' >&2
+      exit 1
+    fi
+    public_url=$(cat "$session/public-url")
+    [[ "$public_url" =~ ^https://[a-z0-9-]+\.trycloudflare\.com$ ]]
+    if [[ -s "$session/cloudflare-ip" ]]; then
+      cf_host=${public_url#https://}
+      cf_ip=$(cat "$session/cloudflare-ip")
+      export cf_host cf_ip
+      curl() { command curl --resolve "$cf_host:443:$cf_ip" "$@"; }
+      export -f curl
+    fi
+    echo "Checking the running demo at $public_url."
+    curl -fsS --max-time 10 "$public_url/version" | jq -e '.version and .commit'
   fi
-  public_url=$(cat "$session/public-url")
-  [[ "$public_url" =~ ^https://[a-z0-9-]+\.trycloudflare\.com$ ]]
-  if [[ -s "$session/cloudflare-ip" ]]; then
-    cf_host=${public_url#https://}
-    cf_ip=$(cat "$session/cloudflare-ip")
-    export cf_host cf_ip
-    curl() { command curl --resolve "$cf_host:443:$cf_ip" "$@"; }
-    export -f curl
-  fi
-  echo "Checking the running demo at $public_url."
-  curl -fsS --max-time 10 "$public_url/version" | jq -e '.version and .commit'
   gh auth status
 fi
 
@@ -144,7 +152,7 @@ if [[ "$(jq -r .state <<< "$pr_data")" == OPEN ]]; then
   echo "PR checks: https://github.com/$repo/actions/runs/$pr_run"
   gh run watch "$pr_run" -R "$repo" --exit-status
   gh pr checks "$pr" -R "$repo" --watch --fail-fast
-  gh variable set PONGO_PUBLIC_URL -R "$repo" --body "$public_url"
+  if [[ -n "$public_url" ]]; then gh variable set PONGO_PUBLIC_URL -R "$repo" --body "$public_url"; fi
   echo "Merging PR #$pr. Keep the starter terminal open."
   gh pr merge "$pr" -R "$repo" --merge --match-head-commit "$head_sha"
 fi
@@ -169,9 +177,12 @@ for attempt in {1..15}; do
     jq -e --arg sha "$merge_sha" '.commit == $sha' >/dev/null; then break; fi
   sleep 2
 done
-echo 'Verifying the release locally and through Cloudflare.'
+echo 'Verifying the release on the Mac.'
 bash "$root/scripts/verify-release.sh" "$local_url" "$version" "$merge_sha"
-bash "$root/scripts/verify-release.sh" "$public_url" "$version" "$merge_sha"
+if [[ -n "$public_url" ]]; then
+  echo 'Verifying the release through Cloudflare.'
+  bash "$root/scripts/verify-release.sh" "$public_url" "$version" "$merge_sha"
+fi
 kubectl --kubeconfig "$session/admin.yaml" -n pongo get deploy/pongo-web deploy/pongo-scheduler \
   -o 'custom-columns=NAME:.metadata.name,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image'
-echo "Verified $version. Refresh the signed-in homepage at $public_url/."
+echo "Verified $version. Refresh the signed-in homepage at ${public_url:-$local_url}/."
