@@ -88,45 +88,62 @@ tail -n +1 -f "$session/watcher.log" "$session/cloudflare.log" &
 log_pid=$!
 
 public_url=
-for attempt in {1..35}; do
-  public_url=$(sed -nE 's@.*(https://[a-z0-9-]+\.trycloudflare\.com).*@\1@p' "$session/cloudflare.log" | tail -1)
-  if [[ -n "$public_url" ]] && grep -q 'Registered tunnel connection' "$session/cloudflare.log"; then break; fi
-  kill -0 "$tunnel_pid" "$watcher_pid"
-  sleep 1
-done
-[[ -n "$public_url" ]]
-cf_host=${public_url#https://}
 cf_ip=
-if ! public_version=$(curl -fsS --retry 2 --retry-all-errors --retry-delay 1 --max-time 5 "$public_url/version"); then
-  echo 'Trying a public DNS lookup for this Cloudflare hostname.'
-  cf_ip=$(curl -fsSG --max-time 10 https://dns.google/resolve \
-    --data-urlencode "name=$cf_host" --data-urlencode type=A |
-    jq -er '[.Answer[] | select(.type == 1) | .data][0]')
-  public_version=$(curl -fsS --retry 2 --retry-all-errors --retry-delay 1 --max-time 5 \
-    --resolve "$cf_host:443:$cf_ip" "$public_url/version")
-  printf '%s\n' "$cf_ip" > "$session/cloudflare-ip"
+verify_public_link() {
+  local attempt public_version local_version
+  for attempt in {1..35}; do
+    public_url=$(sed -nE 's@.*(https://[a-z0-9-]+\.trycloudflare\.com).*@\1@p' "$session/cloudflare.log" | tail -1)
+    if [[ -n "$public_url" ]] && grep -q 'Registered tunnel connection' "$session/cloudflare.log"; then break; fi
+    kill -0 "$tunnel_pid" "$watcher_pid" 2>/dev/null || return 1
+    sleep 1
+  done
+  [[ -n "$public_url" ]] && grep -q 'Registered tunnel connection' "$session/cloudflare.log" || return 1
+  cf_host=${public_url#https://}
+  if ! public_version=$(curl -fsS --retry 2 --retry-all-errors --retry-delay 1 --max-time 5 "$public_url/version"); then
+    echo 'Trying a public DNS lookup for this Cloudflare hostname.'
+    cf_ip=$(curl -fsSG --max-time 10 https://dns.google/resolve \
+      --data-urlencode "name=$cf_host" --data-urlencode type=A |
+      jq -er '[.Answer[] | select(.type == 1) | .data][0]') || return 1
+    public_version=$(curl -fsS --retry 2 --retry-all-errors --retry-delay 1 --max-time 5 \
+      --resolve "$cf_host:443:$cf_ip" "$public_url/version") || return 1
+  fi
+  local_version=$(curl -fsS --max-time 5 "$local_url/version" | jq -ce 'select(.version and .commit) | [.version,.commit]') || return 1
+  [[ "$(jq -c '[.version,.commit]' <<< "$public_version")" = "$local_version" ]]
+}
+
+echo "Local status:  $local_url/shared/status"
+if verify_public_link; then
+  if [[ -n "$cf_ip" ]]; then printf '%s\n' "$cf_ip" > "$session/cloudflare-ip"; fi
+  printf '%s\n' "$public_url" > "$session/public-url"
+  printf '\nPublic status: %s/shared/status\nSign-in:      %s/login\n' "$public_url" "$public_url"
+  echo 'Cloudflare is serving the local release. Keep this terminal open. Ctrl+C stops the demo session.'
+else
+  tail -5 "$session/cloudflare.log" >&2
+  kill "$tunnel_pid" 2>/dev/null || true
+  tunnel_pid= public_url= cf_ip=
+  echo 'Cloudflare could not provide a verified link. Pongo and the watcher are still running locally.' >&2
 fi
-local_version=$(curl -fsS --max-time 5 "$local_url/version" | jq -c '[.version,.commit]')
-[[ "$(jq -c '[.version,.commit]' <<< "$public_version")" = "$local_version" ]]
-printf '%s\n' "$public_url" > "$session/public-url"
-printf '\nPublic status: %s/shared/status\nSign-in:      %s/login\n' "$public_url" "$public_url"
-echo 'Cloudflare is serving the local release. Keep this terminal open. Ctrl+C stops the demo session.'
 
 if $open_browser; then
   if [[ -n "$cf_ip" ]]; then
     open -na 'Google Chrome' --args --user-data-dir="$session/chrome" \
-      --host-resolver-rules="MAP $cf_host $cf_ip" "$public_url/shared/status" "$public_url/login"
+      --host-resolver-rules="MAP $cf_host $cf_ip" "$public_url/shared/status" "$public_url/login" || true
   else
-    open "$public_url/shared/status" "$public_url/login"
+    open "${public_url:-$local_url}/shared/status" "${public_url:-$local_url}/login" || true
   fi
 fi
 
-while kill -0 "$tunnel_pid" "$watcher_pid" 2>/dev/null; do
+while kill -0 "$watcher_pid" 2>/dev/null; do
+  if [[ -n "$tunnel_pid" ]] && ! kill -0 "$tunnel_pid" 2>/dev/null; then
+    rm -f "$session/public-url" "$session/cloudflare-ip"
+    tunnel_pid=
+    echo 'Cloudflare disconnected. Pongo and the watcher are still running locally.' >&2
+  fi
   if ! kill -0 "$forward_pid" 2>/dev/null; then
     echo 'Reconnecting the port-forward after the web Pod changed.'
     start_forward
   fi
   sleep 2
 done
-echo 'The tunnel or watcher exited. See its terminal output above.' >&2
+echo 'The watcher exited. See its terminal output above.' >&2
 exit 1

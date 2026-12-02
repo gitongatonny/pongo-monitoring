@@ -25,8 +25,12 @@ case "$origin" in
 esac
 
 if [[ "$mode" != --preview ]]; then
-  if [[ ! -s "$session/public-url" ]] || ! kill -0 "$(cat "$session/pid")" 2>/dev/null; then
+  if [[ ! -s "$session/pid" ]] || ! kill -0 "$(cat "$session/pid")" 2>/dev/null; then
     echo 'Start scripts/start-mac-demo.sh in another terminal and wait for the Cloudflare URL.' >&2
+    exit 1
+  fi
+  if [[ ! -s "$session/public-url" ]]; then
+    echo 'The starter has no verified Cloudflare URL yet. Check its terminal before releasing.' >&2
     exit 1
   fi
   public_url=$(cat "$session/public-url")

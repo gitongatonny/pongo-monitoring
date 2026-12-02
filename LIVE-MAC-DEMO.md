@@ -39,6 +39,8 @@ bash scripts/release-live-demo.sh --merge PR_NUMBER v1.2.1
 
 If GitHub requires a review or a check fails, the release command stops and shows the relevant PR or workflow. Resolve the check or review and resume with `--merge`. After verification, refresh the signed-in homepage and show **Service Health Overview**. Press `Ctrl+C` in Terminal 1 when the public link is no longer needed.
 
+If Cloudflare declines a new Quick Tunnel, Terminal 1 keeps the local app and watcher running and prints the local status link. Use it for the presentation while the limit clears. When ready to try again, stop and rerun Terminal 1. The release shortcut requires a verified public link before it can merge.
+
 ## 1. Before screen sharing
 
 Open Docker Desktop. Open four Terminal tabs named **A Watcher**, **B Port-forward**, **C Cloudflare**, **D Demo**. Type `bash` and press Enter once in each tab. Run each block in the tab indicated. This Mac already has the K3s cluster and its PostgreSQL data.
