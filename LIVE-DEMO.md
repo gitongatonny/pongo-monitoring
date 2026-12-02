@@ -2,9 +2,7 @@
 
 Show `v1.2.0` on the running app. Change the signed-in homepage heading and tab title from **Overview** to **Service Health Overview**. Merge the release PR, then verify the new version through the same Cloudflare URL. [Three published versions](https://github.com/gitongatonny/pongo-monitoring/pkgs/container/pongo-monitoring/versions)
 
-**Before assessment day.** The latest checks found a high-severity issue in `ws@8.22.1`. A fresh image scan can block the release until `package.json` and `bun.lock` resolve `ws` to a patched version (`8.23.0` or later in the `8.x` series). Land that dependency fix in a separate PR and confirm **Build and scan image** passes before the live change. Keep `release.json` at `v1.2.0` for that prep PR. The existing image can still be used for the baseline. [Failing scan](https://github.com/gitongatonny/pongo-monitoring/actions/runs/46883748250) · [Upstream advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
-
-For that prep PR, add `"ws": "8.23.0"` to the existing `overrides` object in `package.json`, then run `bun install --lockfile-only --ignore-scripts`. Check that `bun.lock` resolves `ws@8.23.0` and commit the two dependency files.
+**Before assessment day.** Start the release branch from `origin/main` after the `ws@8.23.0` patch has merged and **Build and scan image** has passed. The patch keeps `release.json` at `v1.2.0`. Save the version bump for the homepage change. [Dependency fix PR](https://github.com/gitongatonny/pongo-monitoring/pull/8) · [Original scan result](https://github.com/gitongatonny/pongo-monitoring/actions/runs/46883748250)
 
 ## 1. Start the app
 
