@@ -6,7 +6,7 @@ This fork adds a FOEMI delivery pipeline that tests and scans a Linux ARM64 imag
 
 ![Pongo operator overview](public/readme/overview-dark.png)
 
-[Quick Start](#quick-start) · [Assessment](#assessment-reproduction) · [Configuration](#configure-pongo) · [Deployment](#deploy-through-github-actions) · [Documentation](#documentation-and-license)
+[Quick Start](#quick-start) · [Live Demo](LIVE-DEMO.md) · [Assessment](#assessment-reproduction) · [Configuration](#configure-pongo) · [Deployment](#deploy-through-github-actions) · [Documentation](#documentation-and-license)
 
 ## Quick Start
 
