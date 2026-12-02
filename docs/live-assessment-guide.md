@@ -8,7 +8,7 @@ The latest verified starting point is `v1.2.0`. Use `v1.2.1` for the demo if it 
 
 - Confirm the cluster's PostgreSQL StatefulSet and application Deployments are ready. Open the local dashboard and verify the actual starting version. Have the dashboard access code available without displaying it.
 - Confirm the watcher has a valid scoped kubeconfig and `gh` is authenticated with Deployments write and Actions read access. Start the watcher before merging a release. The [deployment runbook](foemi-deployment.md) has the credential and cluster setup.
-- Check which version is unused in [GHCR](https://github.com/gitongatonny/pongo-monitoring/pkgs/container/pongo-monitoring). Settle on a small visible change. For example, change the dashboard name in `pongo/dashboards/status.ts` from `Status` to `Service Status`, keeping the slug `status` so the page URL stays stable.
+- Check which version is unused on the [GHCR versions page](https://github.com/gitongatonny/pongo-monitoring/pkgs/container/pongo-monitoring/versions). The demo changes `metadata.title` and the `PageHeading` title in `src/app/page.tsx` from `Overview` to `Service Health Overview`.
 - Open GitHub Actions, the public dashboard, and two terminals. Keep the previous release, the intentional red run, and the corrected green run available in case hosted checks take longer than the session allows. [Failure and recovery](evidence/ci-failure.md)
 
 Start the watcher and the dashboard port-forward in separate shells with the respective kubeconfig paths from setup.
@@ -28,31 +28,32 @@ In another terminal, record the baseline version and open `http://127.0.0.1:8080
 curl -fsS http://127.0.0.1:8080/version | jq
 ```
 
+For a temporary public URL, run `cloudflared tunnel --url http://127.0.0.1:8080` in another terminal. Keep it running along with the port-forward. Open `/login` on the HTTPS hostname and sign in before presenting the homepage at `/`. Share `/shared/status` for anonymous viewing. Set the `PONGO_PUBLIC_URL` repository variable to the HTTPS origin before building the new release if you want its status APIs to return public canonical URLs. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
 ## During the assessment
 
-1. **Show the starting state.** Display the dashboard, the baseline version output, and the prior release record. Explain that the two web replicas serve the UI, the scheduler writes check results, and PostgreSQL holds the history.
-2. **Make and push the change.** Start from current `origin/main`. Edit the dashboard name and set the selected version in `release.json`. Review the diff, commit the two files, and push a feature branch.
+1. **Show the starting state.** Display the signed-in homepage, its browser-tab title, the baseline version output, and the prior release record. Explain that the two web replicas serve the UI, the scheduler writes check results, and PostgreSQL holds the history.
+2. **Make and push the change.** Start from current `origin/main`. Edit the two title fields on the homepage and set the selected version in `release.json`. Review the diff, commit the two files, and push a feature branch.
 
    ```bash
    git fetch origin
    git switch -c demo/foemi-live-release origin/main
-   # Edit pongo/dashboards/status.ts and release.json.
-   git diff -- pongo/dashboards/status.ts release.json
-   git add pongo/dashboards/status.ts release.json
-   git commit -m "feat: update the public status dashboard title"
+   # Edit src/app/page.tsx and release.json.
+   git diff -- src/app/page.tsx release.json
+   git add src/app/page.tsx release.json
+   git commit -m "feat: rename the Pongo homepage heading and title"
    git push -u origin demo/foemi-live-release
    gh pr create --base main --head demo/foemi-live-release --fill
    ```
 
 3. **Show the PR checks.** Open the PR Checks tab or run `gh pr checks --watch`. Point out the quality checks, browser tests, and Trivy scan. The PR validates the change. Publishing and deployment follow the eligible merge to `main`.
 4. **Merge and follow the main run.** Once the required checks pass, merge through GitHub. Watch the resulting push run. In the publish job, capture the release tag and digest. In the deployment job and watcher terminal, show the request ID, migration result, and web and scheduler rollout.
-5. **Prove the change is running.** Refresh the public dashboard and show the new title. Compare `/version` with the merged commit, and compare the Kubernetes image reference with the GHCR digest. Restart the port-forward if the web Pod it was attached to rotated during rollout.
+5. **Prove the change is running.** Refresh the signed-in homepage and show the new heading and browser-tab title. Compare `/version` with the merged commit, and compare the Kubernetes image reference with the GHCR digest. Restart the port-forward if the web Pod it was attached to rotated during rollout.
 
    ```bash
    curl -fsS http://127.0.0.1:8080/health
    curl -fsS http://127.0.0.1:8080/ready
    curl -fsS http://127.0.0.1:8080/version | jq
-   curl -fsS http://127.0.0.1:8080/shared/status/status.json | jq '.page.name'
    KUBECONFIG="$PONGO_ADMIN_KUBECONFIG" kubectl -n pongo get \
      deploy/pongo-web deploy/pongo-scheduler -o wide
    ```

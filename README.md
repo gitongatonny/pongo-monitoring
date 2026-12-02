@@ -102,14 +102,14 @@ export PONGO_GITHUB_REPO=gitongatonny/pongo-monitoring
 KUBECONFIG="$KUBECONFIG_DEMO" bash scripts/watch-local-deployments.sh
 ```
 
-In the checkout, branch from current `main`. Change the display name in `pongo/dashboards/status.ts` from `Status` to `Service Status`, keeping the slug. Set `release.json` to an unused release tag such as `v1.2.1`. Choose another version if that tag is already published. Use the same chosen version during verification.
+In the checkout, branch from current `main`. In `src/app/page.tsx`, change `metadata.title` and the `PageHeading` title from `Overview` to `Service Health Overview`. Set `release.json` to an unused release tag such as `v1.2.1`. Use the same version during verification.
 
 ```bash
 git fetch origin main
 git switch -c demo/assessment-update origin/main
-# Edit pongo/dashboards/status.ts and release.json as described above.
-git add pongo/dashboards/status.ts release.json
-git commit -m "Update the public status dashboard title"
+# Edit src/app/page.tsx and release.json as described above.
+git add src/app/page.tsx release.json
+git commit -m "feat: rename the Pongo homepage heading and title"
 git push -u origin demo/assessment-update
 gh pr create --base main --fill
 ```
@@ -119,12 +119,11 @@ Wait for the PR's quality, browser, and image scan jobs. Use GitHub's **Create a
 ```bash
 merge_sha=$(gh pr view demo/assessment-update --json mergeCommit --jq '.mergeCommit.oid')
 bash scripts/verify-release.sh http://127.0.0.1:8080 v1.2.1 "$merge_sha"
-curl -fsS http://127.0.0.1:8080/shared/status/status.json | jq -r '.page.name'
 kubectl -n pongo get deployment pongo-web pongo-scheduler \
   -o 'custom-columns=NAME:.metadata.name,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image'
 ```
 
-Expect the new dashboard name, two ready web replicas, one ready scheduler, and the digest from the main workflow on both Deployments. For historical evidence, open the [three release runs](docs/evidence/hosted-releases.md) and the [failed test and successful correction](docs/evidence/ci-failure.md).
+Sign in via `/login` if the deployment has an access code, then open `/` and check the new heading and browser-tab title. Expect two ready web replicas, one ready scheduler, and the digest from the main workflow on both Deployments. For historical evidence, open the [three image releases](https://github.com/gitongatonny/pongo-monitoring/pkgs/container/pongo-monitoring/versions), [release runs](docs/evidence/hosted-releases.md), and [failed test and successful correction](docs/evidence/ci-failure.md).
 
 ### Deploy on a subdomain
 
