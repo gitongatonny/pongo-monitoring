@@ -1,6 +1,8 @@
 // src/scheduler/index.ts
 
 import { serve } from "@hono/node-server";
+import { assessmentEnabled } from "@/pongo/monitors/assessment";
+import { startAssessmentEndpoints } from "./assessment-endpoints";
 import { REGION } from "./region";
 import { Scheduler } from "./scheduler";
 import { createServer } from "./server";
@@ -30,6 +32,10 @@ async function main() {
   const config = loadConfig();
   const scheduler = new Scheduler(config);
 
+  const assessmentServer = assessmentEnabled
+    ? startAssessmentEndpoints()
+    : undefined;
+
   // Load and start monitors
   await scheduler.loadMonitors();
   scheduler.start();
@@ -43,12 +49,14 @@ async function main() {
   process.on("SIGINT", () => {
     console.log("\n[scheduler] Received SIGINT, shutting down...");
     scheduler.stop();
+    assessmentServer?.stop();
     process.exit(0);
   });
 
   process.on("SIGTERM", () => {
     console.log("\n[scheduler] Received SIGTERM, shutting down...");
     scheduler.stop();
+    assessmentServer?.stop();
     process.exit(0);
   });
 

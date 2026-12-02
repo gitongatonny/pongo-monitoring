@@ -43,6 +43,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: pongo-config
+            - configMapRef:
+                name: pongo-assessment-profile
+                optional: true
           env:
             - name: DATABASE_URL
               valueFrom:
