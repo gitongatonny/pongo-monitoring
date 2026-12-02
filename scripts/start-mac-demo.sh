@@ -75,7 +75,10 @@ awake_pid=$!
 
 for attempt in {1..25}; do
   if curl -fsS --max-time 2 "$local_url/ready" >/dev/null 2>&1; then break; fi
-  kill -0 "$forward_pid" "$watcher_pid" 2>/dev/null || { cat "$session/port-forward.log" "$session/watcher.log"; exit 1; }
+  if ! kill -0 "$forward_pid" 2>/dev/null || ! kill -0 "$watcher_pid" 2>/dev/null; then
+    cat "$session/port-forward.log" "$session/watcher.log"
+    exit 1
+  fi
   sleep 1
 done
 echo 'Local release:'
@@ -94,7 +97,7 @@ verify_public_link() {
   for attempt in {1..35}; do
     public_url=$(sed -nE 's@.*(https://[a-z0-9-]+\.trycloudflare\.com).*@\1@p' "$session/cloudflare.log" | tail -1)
     if [[ -n "$public_url" ]] && grep -q 'Registered tunnel connection' "$session/cloudflare.log"; then break; fi
-    kill -0 "$tunnel_pid" "$watcher_pid" 2>/dev/null || return 1
+    kill -0 "$tunnel_pid" 2>/dev/null && kill -0 "$watcher_pid" 2>/dev/null || return 1
     sleep 1
   done
   [[ -n "$public_url" ]] && grep -q 'Registered tunnel connection' "$session/cloudflare.log" || return 1
